@@ -9,8 +9,8 @@ import '../utils/storage.dart';
 class Update {
   static const _skipVersionKey = 'skip_version';
 
-  static const _latestReleaseUrl = 'https://api.github.com/repos/AneryCoft/course_helper/releases/latest';
-  static const _latestReleasePageUrl = 'https://github.com/AneryCoft/course_helper/releases/latest';
+  static const _latestReleaseUrl = 'https://api.github.com/repos/Excapesx/Course-Studio/releases/latest';
+  static const _latestReleasePageUrl = 'https://github.com/Excapesx/Course-Studio/releases/latest';
 
   static Future<void> checkUpdate({bool ignoreSkip = false}) async {
     try {
@@ -29,10 +29,31 @@ class Update {
           releaseNotes: data['body'] ?? '暂无更新说明',
           downloadUrl: data['html_url'] ?? _latestReleasePageUrl
         );
+      } else if (ignoreSkip) {
+        _showMessage('当前已是最新版本 v$currentVersion');
+      }
+    } on DioException catch (e) {
+      if (ignoreSkip) {
+        if (e.response?.statusCode == 404) {
+          final packageInfo = await PackageInfo.fromPlatform();
+          _showMessage('当前已是最新版本 v${packageInfo.version}');
+        } else {
+          _showMessage('检查更新失败，请检查网络或稍后重试');
+        }
       }
     } catch (e) {
-      // 忽略更新检查错误
+      if (ignoreSkip) {
+        _showMessage('检查更新失败，请检查网络或稍后重试');
+      }
     }
+  }
+
+  static void _showMessage(String message) {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   static bool _isNewerVersion(String latest, String current) {

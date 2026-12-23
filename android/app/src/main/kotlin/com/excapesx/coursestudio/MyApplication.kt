@@ -1,4 +1,4 @@
-package com.anerycoft.coursehelper
+package com.excapesx.coursestudio
 
 import android.app.Application
 import com.baidu.mapapi.CoordType

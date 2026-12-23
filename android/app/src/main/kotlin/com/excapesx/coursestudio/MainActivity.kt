@@ -1,4 +1,4 @@
-package com.anerycoft.coursehelper
+package com.excapesx.coursestudio
 
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
