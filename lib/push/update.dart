@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:dio/dio.dart';
 
 import '../main.dart' show navigatorKey;
+import '../ui/glass_toast.dart';
 import '../utils/storage.dart';
 
 class Update {
@@ -51,9 +52,7 @@ class Update {
   static void _showMessage(String message) {
     final context = navigatorKey.currentContext;
     if (context == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    GlassToast.show(context, message);
   }
 
   static bool _isNewerVersion(String latest, String current) {

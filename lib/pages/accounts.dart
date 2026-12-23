@@ -7,6 +7,7 @@ import '../session/account.dart';
 import '../models/user.dart';
 import '../platform.dart';
 import '../ui/glass.dart';
+import '../ui/glass_toast.dart';
 import '../utils/logger.dart';
 import '../push/easemob.dart';
 import '../push/update.dart';
@@ -66,11 +67,11 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('有 $invalidCount 个账号已失效，请重新登录'),
-          duration: const Duration(seconds: 3)
-        ),
+      GlassToast.show(
+        context,
+        '有 $invalidCount 个账号已失效，请重新登录',
+        error: true,
+        duration: const Duration(seconds: 3),
       );
     });
   }
@@ -151,9 +152,7 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
 
     if (!await qrState.initialize()) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('获取二维码失败')),
-        );
+        GlassToast.show(context, '获取二维码失败', error: true);
       }
       qrState.dispose();
       return;
@@ -270,72 +269,142 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
     qrState.dispose();
   }
 
-  Widget _buildTitle(String name, bool isCurrentAccount) {
-    return Row(
-      children: [
-        Text(name),
-        if (isCurrentAccount)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            margin: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text('当前', style: TextStyle(color: Colors.white, fontSize: 12)),
-          ),
-      ],
-    );
-  }
-
   Widget _buildListItemContent(BuildContext context, User user, bool isSelected, bool isCurrentAccount) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      leading: AvatarWidget(key: ValueKey(user.avatar), imageUrl: user.avatar),
-      title: _buildTitle(user.name, isCurrentAccount),
-      subtitle: Text('ID: ${user.uid}\n手机号: ${user.phone}'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!user.status)
-            Tooltip(
-              message: '账号失效',
-              child: Icon(
-                Icons.error_outline,
-                color: Colors.red,
-                size: 30
-              )
-            ),
-          if (isCurrentAccount && PlatformManager().isChaoxing)
-            IconButton(
-              icon: Icon(
-                EasemobIM().isLoggedIn ?
-                Icons.notifications : Icons.notifications_off,
-                color: EasemobIM().isLoggedIn ?
-                Theme.of(context).colorScheme.primary : Colors.grey
-              ),
-              iconSize: 30,
-              tooltip: '消息推送',
-              onPressed: () async {
-                if (EasemobIM().isLoggedIn) {
-                  await EasemobIM().logout();
-                } else {
-                  await EasemobIM().loginCurrentAccount();
-                }
-              },
-            ),
-          Visibility(
-            visible: _isMultiSelectMode,
-            child: Checkbox(
-              value: isSelected,
-              onChanged: (bool? value) {
-                if (value != null) _toggleSelection(user.uid);
-              },
-            ),
-          ),
-        ],
-      ),
+    return InkWell(
       onTap: _isMultiSelectMode ? null : () => _switchToAccount(user),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AvatarWidget(
+                  key: ValueKey(user.avatar),
+                  imageUrl: user.avatar,
+                  size: 46,
+                  borderRadius: 16,
+                ),
+                if (!user.status)
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.error_rounded, color: Color(0xFFEF4444), size: 13),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: GlassColors.ink,
+                          ),
+                        ),
+                      ),
+                      if (isCurrentAccount)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(9),
+                            gradient: GlassColors.gradient,
+                            boxShadow: [
+                              BoxShadow(
+                                color: GlassColors.accent.withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Text(
+                            '当前',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'ID ${user.uid} · ${user.phone}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: GlassColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isCurrentAccount && PlatformManager().isChaoxing)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  if (EasemobIM().isLoggedIn) {
+                    await EasemobIM().logout();
+                  } else {
+                    await EasemobIM().loginCurrentAccount();
+                  }
+                  if (mounted) setState(() {});
+                },
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  margin: const EdgeInsets.only(left: 4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.5),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
+                  ),
+                  child: Icon(
+                    EasemobIM().isLoggedIn
+                        ? Icons.notifications_rounded
+                        : Icons.notifications_off_rounded,
+                    size: 17,
+                    color: EasemobIM().isLoggedIn ? GlassColors.accent : GlassColors.faint,
+                  ),
+                ),
+              ),
+            if (_isMultiSelectMode)
+              Checkbox(
+                value: isSelected,
+                onChanged: (bool? value) {
+                  if (value != null) _toggleSelection(user.uid);
+                },
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(left: 3, right: 1),
+                child: Icon(Icons.chevron_right_rounded, color: GlassColors.faint, size: 21),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -423,8 +492,10 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
                         Navigator.of(dialogContext).pop();
                         final success = await exportLog();
                         if (mounted && success != null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(success ? '日志已分享' : '日志分享失败')),
+                          GlassToast.show(
+                            context,
+                            success ? '日志已分享' : '日志分享失败',
+                            error: !success,
                           );
                         }
                       },
@@ -617,24 +688,24 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
               physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
               children: [
                 if (!_isMultiSelectMode) _buildAddAccountCard(),
-                const SizedBox(height: 64),
+                const SizedBox(height: 28),
                 Center(
                   child: Column(
                     children: [
                       Container(
-                        width: 64,
-                        height: 64,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.55),
+                          color: Colors.white.withValues(alpha: 0.45),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
                         ),
-                        child: const Icon(Icons.person_add_alt_1_rounded, size: 28, color: GlassColors.faint),
+                        child: const Icon(Icons.person_outline_rounded, size: 23, color: GlassColors.faint),
                       ),
-                      const SizedBox(height: 14),
-                      const Text('暂无账号', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GlassColors.muted)),
-                      const SizedBox(height: 6),
-                      const Text('点击上方卡片添加你的第一个账号', style: TextStyle(fontSize: 12.5, color: GlassColors.faint)),
+                      const SizedBox(height: 12),
+                      const Text('还没有账号', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: GlassColors.muted)),
+                      const SizedBox(height: 5),
+                      const Text('点击上方卡片添加你的第一个账号', style: TextStyle(fontSize: 12, color: GlassColors.faint)),
                     ],
                   ),
                 ),
@@ -730,8 +801,9 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
   void _showAddAccountSheet() {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x33101426),
+      barrierColor: const Color(0x55101426),
       builder: (sheetContext) {
         Widget option({
           required IconData icon,
@@ -795,60 +867,88 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
           );
         }
 
-        return GlassPanel(
-          radius: 30,
-          blur: 0,
-          opacity: 0.94,
-          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: GlassColors.ink.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 14, 4, 12),
-                child: Row(
-                  children: [
-                    Icon(Icons.person_add_alt_1_rounded, size: 19, color: GlassColors.accent),
-                    SizedBox(width: 8),
-                    Text('添加账号', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: GlassColors.ink)),
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.97),
+                    Colors.white.withValues(alpha: 0.9),
                   ],
                 ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF3C48A0).withValues(alpha: 0.24),
+                    blurRadius: 34,
+                    offset: const Offset(0, -10),
+                    spreadRadius: -6,
+                  ),
+                ],
               ),
-              option(
-                icon: Icons.qr_code_rounded,
-                colors: const [Color(0xFF5B6CFF), Color(0xFF8B5CF6)],
-                title: '二维码登录',
-                subtitle: '使用学习通 App 扫码登录',
-                onTap: _showQRCodeLoginDialog,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: GlassColors.ink.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(4, 12, 4, 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.person_add_alt_1_rounded, size: 18, color: GlassColors.accent),
+                        SizedBox(width: 8),
+                        Text('添加账号', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: GlassColors.ink)),
+                      ],
+                    ),
+                  ),
+                  option(
+                    icon: Icons.qr_code_rounded,
+                    colors: const [Color(0xFF5B6CFF), Color(0xFF8B5CF6)],
+                    title: '二维码登录',
+                    subtitle: '使用学习通 App 扫码登录',
+                    onTap: _showQRCodeLoginDialog,
+                  ),
+                  option(
+                    icon: Icons.sms_rounded,
+                    colors: const [Color(0xFF14B8A6), Color(0xFF22D3EE)],
+                    title: '验证码登录',
+                    subtitle: '使用手机验证码登录',
+                    onTap: _navigateToCaptchaLogin,
+                  ),
+                  option(
+                    icon: Icons.password_rounded,
+                    colors: const [Color(0xFFF59E0B), Color(0xFFFB7185)],
+                    title: '密码登录',
+                    subtitle: '使用手机号与密码登录',
+                    onTap: _navigateToPasswordLogin,
+                  ),
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    width: double.infinity,
+                    child: GlassSecondaryButton(
+                      height: 46,
+                      label: '取消',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                    ),
+                  ),
+                ],
               ),
-              option(
-                icon: Icons.sms_rounded,
-                colors: const [Color(0xFF14B8A6), Color(0xFF22D3EE)],
-                title: '验证码登录',
-                subtitle: '使用手机验证码登录',
-                onTap: _navigateToCaptchaLogin,
-              ),
-              option(
-                icon: Icons.password_rounded,
-                colors: const [Color(0xFFF59E0B), Color(0xFFFB7185)],
-                title: '密码登录',
-                subtitle: '使用手机号与密码登录',
-                onTap: _navigateToPasswordLogin,
-              ),
-              GlassSecondaryButton(
-                height: 46,
-                label: '取消',
-                onPressed: () => Navigator.of(sheetContext).pop(),
-              ),
-            ],
+            ),
           ),
         );
       },

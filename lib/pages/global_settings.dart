@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../ai/ai_client.dart';
 import '../ui/glass.dart';
+import '../ui/glass_toast.dart';
 
 class GlobalSettingsPage extends StatefulWidget {
   const GlobalSettingsPage({super.key});
@@ -142,9 +143,7 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    GlassToast.show(context, message);
   }
 
   @override
@@ -154,7 +153,7 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
         title: const Text('全局设置'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         physics: const BouncingScrollPhysics(),
         children: [
           const _SectionLabel('AI 自动答题'),
@@ -197,20 +196,18 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
             ),
           ),
           const _SectionLabel('模型服务'),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(left: 2, right: 2, bottom: 4),
-            physics: const BouncingScrollPhysics(),
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                for (var i = 0; i < _providers.length; i++) ...[
+                for (var i = 0; i < _providers.length; i++)
                   _ProviderChip(
                     label: _providers[i].$1,
                     selected: _selectedProvider == i,
                     onTap: () => _applyProvider(i),
                   ),
-                  const SizedBox(width: 8),
-                ],
                 _ProviderChip(
                   label: '自定义',
                   selected: _selectedProvider == null,
@@ -820,17 +817,37 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
     final maxHeight = MediaQuery.of(context).size.height * 0.68;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: GlassPanel(
-          radius: 30,
-          blur: 0,
-          opacity: 0.92,
-          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.97),
+                  Colors.white.withValues(alpha: 0.91),
+                ],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF3C48A0).withValues(alpha: 0.22),
+                  blurRadius: 32,
+                  offset: const Offset(0, -8),
+                  spreadRadius: -6,
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               Container(
                 width: 38,
                 height: 4,
@@ -982,6 +999,7 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

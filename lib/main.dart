@@ -75,18 +75,20 @@ class MyApp extends StatelessWidget {
   SnackBarThemeData _snackBarTheme(ColorScheme scheme) {
     return SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF1E2340),
-      elevation: 8,
+      backgroundColor: const Color(0xF2FFFFFF),
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Colors.white, width: 1),
       ),
-      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       contentTextStyle: const TextStyle(
-        color: Colors.white,
-        fontSize: 14,
-        height: 1.4
+        color: GlassColors.ink,
+        fontSize: 13.5,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
       ),
-      actionTextColor: const Color(0xFFB4BCFF),
+      actionTextColor: GlassColors.accent,
       showCloseIcon: false,
       dismissDirection: DismissDirection.horizontal
     );
@@ -177,6 +179,15 @@ class MyApp extends StatelessWidget {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.macOS: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.windows: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.linux: _SmoothPageTransitionsBuilder(),
+        },
+      ),
       snackBarTheme: _snackBarTheme(scheme),
     );
   }
@@ -249,8 +260,49 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 
+class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final primary = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final secondary = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: primary,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.055, 0),
+          end: Offset.zero,
+        ).animate(primary),
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: Offset.zero,
+            end: const Offset(-0.03, 0),
+          ).animate(secondary),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class _MainPageState extends State<MainPage> {
   int _selectedIndex = 0;
+  final PageController _pageController = PageController();
 
   @override
   void initState() {
@@ -262,6 +314,23 @@ class _MainPageState extends State<MainPage> {
         if (mounted) _showSponsorDialog();
       });
     });
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _switchTab(int index) {
+    if (index == _selectedIndex) return;
+    setState(() => _selectedIndex = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+    );
+    (coursesPageKey.currentState as dynamic)?.onVisibilityChanged(index == 0);
   }
 
   void _showSponsorDialog() {
@@ -337,21 +406,23 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _selectedIndex,
+      body: PageView(
+        controller: _pageController,
+        physics: const NeverScrollableScrollPhysics(),
+        onPageChanged: (index) {
+          if (index != _selectedIndex) {
+            setState(() => _selectedIndex = index);
+            (coursesPageKey.currentState as dynamic)?.onVisibilityChanged(index == 0);
+          }
+        },
         children: [
           CoursesPage(key: coursesPageKey),
           const AccountsPage(),
-        ]
+        ],
       ),
       bottomNavigationBar: GlassDock(
         currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-          (coursesPageKey.currentState as dynamic)?.onVisibilityChanged(index == 0);
-        },
+        onTap: _switchTab,
         items: const [
           GlassDockItem(icon: Icons.school_rounded, label: '课程'),
           GlassDockItem(icon: Icons.account_circle_rounded, label: '账号'),

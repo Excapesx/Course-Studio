@@ -83,9 +83,12 @@
 
 ## 界面预览
 
-| 账号管理 | 课程列表 | 课程设置 | 签到功能 |
-|---------|---------|---------|---------|
-| ![账号管理](images/screenshot/accounts.jpg) | ![课程列表](images/screenshot/courses.jpg) | ![课程设置](images/screenshot/course_setting.jpg) | ![签到功能](images/screenshot/sign_in.jpg) |
+Liquid Glass 设计语言：清透玻璃材质、背景实时模糊与折射、镜头高光、悬浮玻璃 Dock。
+
+| 课程列表 | 全局设置 | 账号管理 |
+|---------|---------|---------|
+| <img src="images/screenshot/preview_courses.png" width="260" /> | <img src="images/screenshot/preview_settings.png" width="260" /> | <img src="images/screenshot/preview_accounts.png" width="260" /> |
+| 胶囊搜索、玻璃课程卡片、AI 自动答题入口 | 服务商快选、自动获取模型、延时步进器 | 同尺寸添加账号入口、当前账号徽标 |
 
 ---
 

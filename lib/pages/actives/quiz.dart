@@ -12,6 +12,7 @@ import '../../../api/image.dart';
 import '../../ai/ai_client.dart';
 import '../../ai/answer_solver.dart';
 import '../../ui/glass.dart';
+import '../../ui/glass_toast.dart';
 import '../../../models/user.dart';
 import '../../../models/active.dart';
 import '../../../session/account.dart';
@@ -1058,8 +1059,11 @@ class _QuizPageState extends State<QuizPage> {
 
   Future<void> _aiAnswerAll() async {
     if (!AiConfig.isConfigured) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先在「课程 → 设置 → 全局设置」中配置大模型 API Key')),
+      GlassToast.show(
+        context,
+        '请先在「课程 → 设置 → 全局设置」中配置大模型 API Key',
+        error: true,
+        duration: const Duration(seconds: 2400),
       );
       return;
     }
@@ -1069,8 +1073,9 @@ class _QuizPageState extends State<QuizPage> {
       if (_needsAiAnswer(_quizList[i])) targets.add(i);
     }
     if (targets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('没有需要 AI 作答的题目（已有答案的题目不会被覆盖）')),
+      GlassToast.show(
+        context,
+        '没有需要 AI 作答的题目（已有答案的题目不会被覆盖）',
       );
       return;
     }
@@ -1108,8 +1113,11 @@ class _QuizPageState extends State<QuizPage> {
     if (failures.isNotEmpty) {
       message.write('\n${failures.join('\n')}');
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message.toString())),
+    GlassToast.show(
+      context,
+      message.toString(),
+      error: failures.isNotEmpty,
+      duration: const Duration(milliseconds: 2600),
     );
   }
 

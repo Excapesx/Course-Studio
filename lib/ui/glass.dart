@@ -45,32 +45,32 @@ class AuroraBackground extends StatelessWidget {
                 _AuroraBlob(
                   alignment: Alignment(1.02, -0.86),
                   size: 500,
-                  color: Color(0xFF6B7CFF),
-                  opacity: 0.92,
+                  color: Color(0xFF8E9BFF),
+                  opacity: 0.58,
                 ),
                 _AuroraBlob(
                   alignment: Alignment(-1.08, -0.02),
                   size: 470,
-                  color: Color(0xFFFF74C6),
-                  opacity: 0.82,
+                  color: Color(0xFFFF9AD5),
+                  opacity: 0.52,
                 ),
                 _AuroraBlob(
                   alignment: Alignment(1.12, 0.88),
                   size: 500,
-                  color: Color(0xFFFFB04A),
-                  opacity: 0.78,
+                  color: Color(0xFFFFC98A),
+                  opacity: 0.48,
                 ),
                 _AuroraBlob(
                   alignment: Alignment(-1.04, 0.9),
                   size: 480,
-                  color: Color(0xFF4FE3D8),
-                  opacity: 0.85,
+                  color: Color(0xFF8EEDE4),
+                  opacity: 0.55,
                 ),
                 _AuroraBlob(
                   alignment: Alignment(-0.15, 0.18),
                   size: 300,
-                  color: Color(0xFF9B5CFF),
-                  opacity: 0.5,
+                  color: Color(0xFFB794FF),
+                  opacity: 0.28,
                 ),
               ],
             ),
@@ -398,7 +398,6 @@ class GlassSecondaryButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
                     Icon(icon, size: 17, color: GlassColors.ink),
