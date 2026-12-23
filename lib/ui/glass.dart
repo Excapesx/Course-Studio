@@ -1,0 +1,468 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+/// 液态玻璃设计系统（极光 Aurora 主题）
+class GlassColors {
+  static const ink = Color(0xFF101426);
+  static const muted = Color(0x99101426);
+  static const faint = Color(0x5C101426);
+  static const accent = Color(0xFF5B6CFF);
+  static const accent2 = Color(0xFFA855F7);
+  static const gradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF5B6CFF), Color(0xFF8B5CF6), Color(0xFFC084FC)],
+  );
+  static const screenGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF8FAFF), Color(0xFFFBF8FF), Color(0xFFFFFAFC), Color(0xFFF7FDFF)],
+    stops: [0.0, 0.38, 0.72, 1.0],
+  );
+}
+
+/// 全局极光背景：奶白底 + 柔和模糊光斑
+class AuroraBackground extends StatelessWidget {
+  final Widget? child;
+
+  const AuroraBackground({super.key, this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(gradient: GlassColors.screenGradient),
+        ),
+        const _AuroraBlob(
+          alignment: Alignment(1.05, -0.82),
+          size: 460,
+          color: Color(0xFFB9C2FF),
+          opacity: 0.55,
+        ),
+        const _AuroraBlob(
+          alignment: Alignment(-1.05, -0.05),
+          size: 420,
+          color: Color(0xFFFFC9E2),
+          opacity: 0.5,
+        ),
+        const _AuroraBlob(
+          alignment: Alignment(1.08, 0.9),
+          size: 460,
+          color: Color(0xFFFFE2B8),
+          opacity: 0.55,
+        ),
+        const _AuroraBlob(
+          alignment: Alignment(-1.0, 0.88),
+          size: 400,
+          color: Color(0xFFC4F5EC),
+          opacity: 0.5,
+        ),
+        Positioned.fill(child: child ?? const SizedBox.shrink()),
+      ],
+    );
+  }
+}
+
+class _AuroraBlob extends StatelessWidget {
+  final Alignment alignment;
+  final double size;
+  final Color color;
+  final double opacity;
+
+  const _AuroraBlob({
+    required this.alignment,
+    required this.size,
+    required this.color,
+    required this.opacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: alignment,
+      child: IgnorePointer(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 46, sigmaY: 46),
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                stops: const [0.0, 0.55, 1.0],
+                colors: [
+                  color.withValues(alpha: opacity),
+                  color.withValues(alpha: opacity * 0.55),
+                  color.withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 液态玻璃容器：背景模糊 + 饱和度增强 + 半透明渐变 + 亮边高光
+class GlassPanel extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final bool strong;
+  final double blur;
+  final double opacity;
+  final Color? tint;
+  final bool showShadow;
+
+  const GlassPanel({
+    super.key,
+    required this.child,
+    this.radius = 26,
+    this.padding,
+    this.margin,
+    this.strong = false,
+    this.blur = 32,
+    this.opacity = 0.0,
+    this.tint,
+    this.showShadow = true,
+  });
+
+  static const _saturation = ColorFilter.matrix(<double>[
+    1.75, 0, 0, 0, 0,
+    0, 1.75, 0, 0, 0,
+    0, 0, 1.75, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+    final fill = tint ?? Colors.white;
+    final alpha = opacity > 0 ? opacity : (strong ? 0.26 : 0.16);
+
+    final panel = ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.compose(
+          outer: _saturation,
+          inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                fill.withValues(alpha: alpha + 0.14),
+                fill.withValues(alpha: alpha),
+                fill.withValues(alpha: alpha + 0.05),
+              ],
+              stops: const [0.0, 0.46, 1.0],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.78),
+              width: 1.1,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      gradient: RadialGradient(
+                        center: const Alignment(-0.65, -1.05),
+                        radius: 1.1,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.5),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.0, 0.72],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(padding: padding ?? EdgeInsets.zero, child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF3C48A0).withValues(alpha: 0.15),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                  spreadRadius: -6,
+                ),
+              ]
+            : null,
+      ),
+      child: panel,
+    );
+  }
+}
+
+/// 圆角图标玻璃按钮
+class GlassIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final Color? iconColor;
+  final String? tooltip;
+
+  const GlassIconButton({
+    super.key,
+    required this.icon,
+    this.onTap,
+    this.size = 42,
+    this.iconColor,
+    this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final button = SizedBox(
+      width: size,
+      height: size,
+      child: GlassPanel(
+        radius: size / 2,
+        blur: 24,
+        showShadow: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(size / 2),
+            onTap: onTap,
+            child: Icon(icon, size: size * 0.46, color: iconColor ?? GlassColors.ink),
+          ),
+        ),
+      ),
+    );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
+  }
+}
+
+/// 渐变液态主按钮
+class GlassPrimaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final double height;
+
+  const GlassPrimaryButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.icon,
+    this.height = 52,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final radius = BorderRadius.circular(22);
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: GlassColors.gradient,
+          boxShadow: [
+            BoxShadow(
+              color: GlassColors.accent.withValues(alpha: 0.36),
+              blurRadius: 26,
+              offset: const Offset(0, 14),
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: Colors.white),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 次级玻璃按钮
+class GlassSecondaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final double height;
+
+  const GlassSecondaryButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.icon,
+    this.height = 52,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(22);
+    return SizedBox(
+      height: height,
+      child: GlassPanel(
+        radius: 22,
+        strong: true,
+        blur: 24,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 17, color: GlassColors.ink),
+                    const SizedBox(width: 7),
+                  ],
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: GlassColors.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 悬浮玻璃 Dock（底部导航）
+class GlassDock extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final List<GlassDockItem> items;
+
+  const GlassDock({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+      child: GlassPanel(
+        radius: 28,
+        strong: true,
+        blur: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(
+          children: List.generate(items.length, (index) {
+            final item = items[index];
+            final active = index == currentIndex;
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onTap(index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        color: active
+                            ? GlassColors.accent.withValues(alpha: 0.14)
+                            : Colors.transparent,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            item.icon,
+                            size: 22,
+                            color: active ? GlassColors.accent : GlassColors.faint,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: active ? GlassColors.accent : GlassColors.faint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+class GlassDockItem {
+  final IconData icon;
+  final String label;
+
+  const GlassDockItem({required this.icon, required this.label});
+}

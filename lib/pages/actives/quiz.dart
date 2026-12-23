@@ -9,6 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../../api/api_service.dart';
 import '../../../api/quiz.dart';
 import '../../../api/image.dart';
+import '../../ai/ai_client.dart';
+import '../../ai/answer_solver.dart';
+import '../../ui/glass.dart';
 import '../../../models/user.dart';
 import '../../../models/active.dart';
 import '../../../session/account.dart';
@@ -85,6 +88,7 @@ class _QuizPageState extends State<QuizPage> {
   // 页面状态
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isAiAnswering = false;
   String? _errorMessage;
   
   // 批量提交状态
@@ -471,11 +475,11 @@ class _QuizPageState extends State<QuizPage> {
     final quizType = quiz['type'];
     final isMust = quiz['ismust'] == 1;
     
-    return Card(
+    return GlassPanel(
+      radius: 26,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      padding: const EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 题目标题
@@ -534,7 +538,6 @@ class _QuizPageState extends State<QuizPage> {
             _buildQuizContent(quiz, index),
           ],
         ),
-      ),
     );
   }
 
@@ -1030,13 +1033,158 @@ class _QuizPageState extends State<QuizPage> {
     return option['name'] ?? '';
   }
 
+  bool _needsAiAnswer(dynamic quiz) {
+    final type = quiz['type'] as int? ?? 0;
+    final answers = quiz['answer'];
+    switch (type) {
+      case 0:
+      case 1:
+      case 3:
+      case 16:
+        if (answers is! List || answers.isEmpty) return false; // 无选项无法作答
+        return !answers.any((option) => option['isanswer'] == true);
+      case 2:
+        if (answers is! List || answers.isEmpty) return true;
+        return answers.every(
+          (item) => _extractTextFromHtml(item['content']?.toString() ?? '').isEmpty,
+        );
+      case 4:
+        if (answers is! List || answers.isEmpty) return true;
+        return _extractTextFromHtml(answers[0]['answer']?.toString() ?? '').isEmpty;
+      default:
+        return false;
+    }
+  }
+
+  Future<void> _aiAnswerAll() async {
+    if (!AiConfig.isConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先在「课程 → 设置 → 全局设置」中配置大模型 API Key')),
+      );
+      return;
+    }
+
+    final targets = <int>[];
+    for (var i = 0; i < _quizList.length; i++) {
+      if (_needsAiAnswer(_quizList[i])) targets.add(i);
+    }
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('没有需要 AI 作答的题目（已有答案的题目不会被覆盖）')),
+      );
+      return;
+    }
+
+    setState(() => _isAiAnswering = true);
+    var filled = 0;
+    final failures = <String>[];
+    try {
+      for (final index in targets) {
+        try {
+          final quiz = _quizList[index];
+          final answer = await AnswerSolver.solveQuizQuestion(quiz);
+          if (!mounted) return;
+          var applied = false;
+          setState(() {
+            applied = _applyAiAnswer(quiz, index, answer);
+          });
+          if (applied) {
+            filled++;
+          } else {
+            failures.add('第${index + 1}题：无法匹配答案');
+          }
+        } catch (e) {
+          failures.add('第${index + 1}题：$e');
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isAiAnswering = false);
+      }
+    }
+
+    if (!mounted) return;
+    final message = StringBuffer('AI 答题完成：已填写 $filled/${targets.length} 题');
+    if (failures.isNotEmpty) {
+      message.write('\n${failures.join('\n')}');
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message.toString())),
+    );
+  }
+
+  bool _applyAiAnswer(dynamic quiz, int index, AiAnswer answer) {
+    final type = quiz['type'] as int? ?? 0;
+    switch (type) {
+      case 0:
+      case 3:
+      case 16:
+        final options = quiz['answer'] as List?;
+        if (options == null) return false;
+        final keys =
+            AnswerSolver.matchQuizOptions(answer, options, quizType: type);
+        if (keys.isEmpty) return false;
+        quiz['personAnswer']['myoption'] = keys.first;
+        return true;
+
+      case 1:
+        final options = quiz['answer'] as List?;
+        if (options == null) return false;
+        final keys =
+            AnswerSolver.matchQuizOptions(answer, options, quizType: type);
+        if (keys.isEmpty) return false;
+        keys.sort();
+        quiz['personAnswer']['myoption'] = keys.join();
+        return true;
+
+      case 2:
+        final blanks = quiz['personAnswer']['blankAnswer'] as List?;
+        if (blanks == null || blanks.isEmpty) return false;
+        final values = answer.blanks
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (values.isEmpty) return false;
+        var filledAny = false;
+        for (var i = 0; i < blanks.length; i++) {
+          final value = i < values.length ? values[i] : '';
+          if (value.isEmpty) continue;
+          blanks[i]['content'] = value;
+          final controller = _controllers['blank_${index}_$i'];
+          if (controller != null) controller.text = value;
+          filledAny = true;
+        }
+        return filledAny;
+
+      case 4:
+        if (answer.text.isEmpty) return false;
+        quiz['personAnswer']['content'] = answer.text;
+        final controller = _controllers['short_$index'];
+        if (controller != null) controller.text = answer.text;
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.active.name),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
+        actions: [
+          if (!_isLoading && _errorMessage == null && _quizList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: GlassIconButton(
+                tooltip: 'AI 答题',
+                iconColor: GlassColors.accent,
+                icon: _isAiAnswering ? Icons.hourglass_top_rounded : Icons.auto_awesome,
+                onTap: (_isAiAnswering || _isSubmitting) ? null : _aiAnswerAll,
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -1071,8 +1219,6 @@ class _QuizPageState extends State<QuizPage> {
                       ElevatedButton(
                         onPressed: _loadQuizData,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: Colors.white,
                         ),
                         child: const Text('重新加载'),
                       ),
@@ -1086,6 +1232,8 @@ class _QuizPageState extends State<QuizPage> {
                         // 题目列表
                         Expanded(
                           child: ListView.builder(
+                            padding: const EdgeInsets.only(top: 4, bottom: 8),
+                            physics: const BouncingScrollPhysics(),
                             itemCount: _quizList.length,
                             itemBuilder: (context, index) {
                               return _buildQuizItem(_quizList[index], index);
@@ -1108,31 +1256,12 @@ class _QuizPageState extends State<QuizPage> {
                         
                         // 提交按钮
                         Container(
-                          padding: const EdgeInsets.all(16),
-                          child: ElevatedButton(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          child: GlassPrimaryButton(
+                            height: 52,
+                            icon: _isSubmitting ? null : Icons.check_circle_outline_rounded,
                             onPressed: _isSubmitting ? null : _submitAnswersForAllAccounts,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 48),
-                            ),
-                            child: _isSubmitting
-                                ? const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                        ),
-                                      ),
-                                      SizedBox(width: 12),
-                                      Text('提交中...'),
-                                    ],
-                                  )
-                                : const Text('提交', style: TextStyle(fontSize: 16)),
+                            label: _isSubmitting ? '提交中...' : '提交',
                           ),
                         ),
                       ],

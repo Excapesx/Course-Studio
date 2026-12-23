@@ -696,8 +696,6 @@ class _LoginPageState extends State<LoginPage> {
             : _currentLoginType == '2'
             ? '验证码登录'
             : '二维码登录'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -848,8 +846,6 @@ class _LoginPageState extends State<LoginPage> {
                         ? _showQRCodeLogin
                         : _login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),

@@ -426,8 +426,6 @@ class _LocationInfoPanel extends StatelessWidget {
                     : const Icon(Icons.my_location, size: 18),
                 label: Text(isLocating ? '定位中...' : '重新定位'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white
                 ),
               ),
               const SizedBox(width: 12)                                      ,

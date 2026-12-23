@@ -145,8 +145,6 @@ class _CodeInputFieldState extends State<_CodeInputField> {
                 ? _verifyAndSign
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: const Text('确认签到'),

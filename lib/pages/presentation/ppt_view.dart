@@ -342,8 +342,6 @@ mixin _PptViewMixin on _PresentationPageStateBase {
                   ElevatedButton(
                     onPressed: () async {await _submitAnswer();},
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     ),
                     child: const Text(
@@ -740,6 +738,10 @@ mixin _PptViewMixin on _PresentationPageStateBase {
           value: 'all',
           child: Text('下载所有页'),
         ),
+        PopupMenuItem<String>(
+          value: 'pptx',
+          child: Text('一键导出 PPT（全部页面）'),
+        ),
       ],
     );
 
@@ -747,6 +749,83 @@ mixin _PptViewMixin on _PresentationPageStateBase {
       await _downloadCurrentPage();
     } else if (result == 'all') {
       await _downloadAllPages();
+    } else if (result == 'pptx') {
+      await _exportPptx();
+    }
+  }
+
+  Future<void> _exportPptx() async {
+    if (_isDownloading) return;
+
+    final covers = _slides
+        .map((slide) => slide['coverAlt'] as String?)
+        .whereType<String>()
+        .toList();
+
+    if (covers.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('没有可导出的页面')),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _isDownloading = true;
+      _downloadedCount = 0;
+      _downloadTotal = covers.length;
+    });
+
+    try {
+      final images = <Uint8List>[];
+      for (int i = 0; i < covers.length; i++) {
+        final file = await DefaultCacheManager().getSingleFile(covers[i]);
+        images.add(await file.readAsBytes());
+        if (mounted) {
+          setState(() {
+            _downloadedCount = i + 1;
+          });
+        }
+      }
+
+      final safeTitle = _pptTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final directory = await getApplicationDocumentsDirectory();
+      final file = await PptxExporter.export(
+        images,
+        directory: directory,
+        fileName: '$safeTitle.pptx',
+      );
+
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+        });
+      }
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile(
+              file.path,
+              mimeType:
+                  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            ),
+          ],
+          subject: _pptTitle,
+          text: '$safeTitle.pptx',
+        ),
+      );
+    } catch (e) {
+      logger.e('导出 PPT 失败：$e');
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导出 PPT 失败: $e')),
+        );
+      }
     }
   }
 

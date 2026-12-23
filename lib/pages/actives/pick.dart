@@ -182,8 +182,6 @@ class _PickPageState extends State<PickPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.active.name),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -212,8 +210,6 @@ class _PickPageState extends State<PickPage> {
                           ElevatedButton(
                             onPressed: _loadPickList,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white
                             ),
                             child: const Text('重新加载')
                           ),

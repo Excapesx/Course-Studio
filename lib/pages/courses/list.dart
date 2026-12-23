@@ -21,6 +21,8 @@ import '../actives/vote.dart';
 import '../actives/questionnaire.dart';
 import '../actives/pick.dart';
 import 'content.dart';
+import '../../ui/glass.dart';
+import '../global_settings.dart';
 import '../presentation/presentation.dart';
 import '../push/groups.dart';
 import '../../push/easemob.dart';
@@ -582,9 +584,19 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: const Text('课程'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: '全局设置',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const GlobalSettingsPage(),
+                ),
+              );
+            },
+          ),
           if (PlatformManager().isChaoxing)
             IconButton(
               icon: const Icon(Icons.group),
@@ -625,6 +637,8 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                 ),
               )
             : ListView.builder(
+                padding: const EdgeInsets.only(top: 6, bottom: 112),
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 itemCount: courses.length,
                 itemBuilder: (context, index) {
                   final course = courses[index];
@@ -656,10 +670,15 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                     );
                   }
 
-                  final card = Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: InkWell(
-                      onTap: () {
+                  final card = GlassPanel(
+                    radius: 24,
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                    padding: const EdgeInsets.all(12),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () {
                         ActivityMessageStore().clear(course.courseId, course.classId);
                         Navigator.push(
                           context,
@@ -682,7 +701,6 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                       child: Stack(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -767,7 +785,8 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
-                  );
+                  ),
+                );
                   return card;
                 },
               ),

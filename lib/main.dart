@@ -2,7 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter_baidu_mapapi_base/flutter_baidu_mapapi_base.dart';
 import 'package:flutter_bmflocation/flutter_bmflocation.dart';
@@ -14,6 +13,7 @@ import './api/api_service.dart';
 import './session/cookie.dart';
 import './session/account.dart';
 import './platform.dart';
+import './ui/glass.dart';
 import './utils/storage.dart';
 import './utils/logger.dart';
 import 'push/easemob.dart';
@@ -74,63 +74,136 @@ class MyApp extends StatelessWidget {
   SnackBarThemeData _snackBarTheme(ColorScheme scheme) {
     return SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: scheme.secondaryContainer,
+      backgroundColor: const Color(0xFF1E2340),
       elevation: 8,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
       ),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      contentTextStyle: TextStyle(
-        color: scheme.onSecondaryContainer,
+      contentTextStyle: const TextStyle(
+        color: Colors.white,
         fontSize: 14,
         height: 1.4
       ),
-      actionTextColor: scheme.primary,
+      actionTextColor: const Color(0xFFB4BCFF),
       showCloseIcon: false,
       dismissDirection: DismissDirection.horizontal
     );
   }
 
-  ThemeData _buildTheme(ColorScheme scheme) {
+  ThemeData _buildTheme() {
+    final scheme = ColorScheme.fromSeed(seedColor: GlassColors.accent).copyWith(
+      primary: GlassColors.accent,
+      secondary: GlassColors.accent2,
+      surface: Colors.white.withValues(alpha: 0.82),
+      onSurface: GlassColors.ink,
+      onPrimary: Colors.white,
+    );
+
+    final glassInputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.82), width: 1.1),
+    );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      snackBarTheme: _snackBarTheme(scheme)
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: Colors.white.withValues(alpha: 0.9),
+      splashColor: GlassColors.accent.withValues(alpha: 0.08),
+      highlightColor: Colors.white.withValues(alpha: 0.12),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: GlassColors.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: GlassColors.ink,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+        iconTheme: IconThemeData(color: GlassColors.ink),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white.withValues(alpha: 0.5),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.8), width: 1.1),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: GlassColors.ink.withValues(alpha: 0.07),
+        thickness: 1,
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: GlassColors.ink,
+        textColor: GlassColors.ink,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.34),
+        hintStyle: const TextStyle(color: GlassColors.faint),
+        labelStyle: const TextStyle(color: GlassColors.muted),
+        border: glassInputBorder,
+        enabledBorder: glassInputBorder,
+        focusedBorder: glassInputBorder.copyWith(
+          borderSide: const BorderSide(color: GlassColors.accent, width: 1.6),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.all(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? GlassColors.accent
+              : Colors.black.withValues(alpha: 0.12);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white.withValues(alpha: 0.88),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: _snackBarTheme(scheme),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return DynamicColorBuilder(
-      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-        final lightScheme = lightDynamic ??
-            ColorScheme.fromSeed(seedColor: Colors.deepPurple);
-        final darkScheme = darkDynamic ??
-            ColorScheme.fromSeed(seedColor: Colors.deepPurple, brightness: Brightness.dark,);
-
-        return MaterialApp(
-          navigatorKey: navigatorKey,
-          title: '课程助手',
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: const [
-            Locale('zh', 'CN'),
-            Locale('en', 'US')
-          ],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate
-          ],
-          theme: _buildTheme(lightScheme),
-          darkTheme: _buildTheme(darkScheme),
-          themeMode: ThemeMode.system,
-          home: const MyHomePage(),
-          routes: {
-            '/accounts': (context) => const AccountsPage(),
-            '/login': (context) => const LoginPage(),
-          },
-        );
-      }
+    return MaterialApp(
+      navigatorKey: navigatorKey,
+      title: '课程助手',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [
+        Locale('zh', 'CN'),
+        Locale('en', 'US')
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate
+      ],
+      theme: _buildTheme(),
+      themeMode: ThemeMode.light,
+      builder: (context, child) => AuroraBackground(child: child),
+      home: const MyHomePage(),
+      routes: {
+        '/accounts': (context) => const AccountsPage(),
+        '/login': (context) => const LoginPage(),
+      },
     );
   }
 }
@@ -241,6 +314,7 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(
         index: _selectedIndex,
         children: [
@@ -248,17 +322,7 @@ class _MainPageState extends State<MainPage> {
           const AccountsPage(),
         ]
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.school),
-            label: '课程',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_circle),
-            label: '账号',
-          ),
-        ],
+      bottomNavigationBar: GlassDock(
         currentIndex: _selectedIndex,
         onTap: (index) {
           setState(() {
@@ -266,6 +330,10 @@ class _MainPageState extends State<MainPage> {
           });
           (coursesPageKey.currentState as dynamic)?.onVisibilityChanged(index == 0);
         },
+        items: const [
+          GlassDockItem(icon: Icons.school_rounded, label: '课程'),
+          GlassDockItem(icon: Icons.account_circle_rounded, label: '账号'),
+        ],
       ),
     );
   }

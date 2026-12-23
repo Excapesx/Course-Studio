@@ -73,8 +73,6 @@ class NormalSign implements SignStrategy {
                           icon: const Icon(Icons.camera_alt),
                           label: const Text('拍照'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white
                           )
                         ),
                         const SizedBox(width: 32),
@@ -84,8 +82,6 @@ class NormalSign implements SignStrategy {
                           icon: const Icon(Icons.photo_library),
                           label: const Text('相册'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white
                           )
                         ),
                       ],
@@ -111,8 +107,6 @@ class NormalSign implements SignStrategy {
                       state.performMultiSign();
                     } : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     child: const Text(

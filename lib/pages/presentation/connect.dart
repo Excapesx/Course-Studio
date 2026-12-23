@@ -167,20 +167,33 @@ mixin _ConnectMixin on _PresentationPageStateBase {
           final problemData = data['problem'];
           if (problemData != null) {
             // WebSocket 消息中使用 'prob' 或 'sid' 作为题目ID
-            final problemId = problemData['prob'];
+            final problemId = problemData['prob']?.toString();
             final limit = problemData['limit'];
-            final dt = problemData['dt'];
+            final dtRaw = problemData['dt'];
+            final dt = dtRaw == null ? null : int.tryParse(dtRaw.toString());
+
+            final matched = _findProblemById(problemId);
+
+            setState(() {
+              if (problemId != null && !_unlockedProblemIds.contains(problemId)) {
+                _unlockedProblemIds.add(problemId);
+              }
+              if (matched != null) {
+                _currentProblem = dt != null ? matched.copyWith(dt: dt) : matched;
+              } else if (_currentProblem != null && dt != null) {
+                _currentProblem = _currentProblem!.copyWith(dt: dt);
+              }
+            });
+
             if (limit != null && limit > 0) {
               setState(() {
                 _countdownSeconds = limit;
-                if (problemId != null && !_unlockedProblemIds.contains(problemId)) {
-                  _unlockedProblemIds.add(problemId);
-                }
-                if (_currentProblem != null && dt != null) {
-                  _currentProblem = _currentProblem!.copyWith(dt: dt);
-                }
               });
               _startCountdown(limit);
+              _startAutoAnswerTimer(limit, problemId: problemId);
+            } else {
+              // 无时间限制的题也触发自动答题
+              _startAutoAnswerTimer(0, problemId: problemId);
             }
           }
           break;

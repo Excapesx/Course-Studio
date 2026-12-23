@@ -6,18 +6,24 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:disable_battery_optimization/disable_battery_optimization.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show WebSocket, File;
+import 'dart:typed_data';
 
 import '../../api/course.dart';
 import '../../api/image.dart';
 import '../../api/api_service.dart';
+import '../../ai/ai_client.dart';
+import '../../ai/answer_solver.dart';
 import '../../models/presentation.dart';
 import '../../session/account.dart';
 import '../../platform.dart';
 import '../../push/notification.dart';
 import '../../utils/logger.dart';
+import '../../utils/pptx_exporter.dart';
 import '../../utils/storage.dart';
 import '../../utils/time.dart';
 import '../widget/image_thumbnail.dart';
@@ -52,6 +58,10 @@ abstract class _PresentationPageStateBase extends State<PresentationPage> {
   String? _currentPresentationId;
   String? _currentPresentationTitle;
   final List<String> _unlockedProblemIds = [];
+
+  // AI 自动答题
+  final Set<String> _aiAnsweredProblemIds = {};
+  Timer? _autoAnswerTimer;
 
   bool _isLoading = false;
   bool _isInitialized = false;
@@ -256,6 +266,47 @@ abstract class _PresentationPageStateBase extends State<PresentationPage> {
   String _getProblemTypeLabel(int type) {
     return ProblemType.fromId(type).label;
   }
+
+  Future<void> _triggerAutoAnswer({String? problemId});
+
+  Problem? _findProblemById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final slide in _slides) {
+      final problem = slide['problem'];
+      if (problem is Problem && problem.problemId == id) return problem;
+    }
+    return null;
+  }
+
+  /// 根据剩余时间计算何时开始答题（卡点提交）
+  void _startAutoAnswerTimer(int totalSeconds, {String? problemId}) {
+    _autoAnswerTimer?.cancel();
+
+    if (!AiConfig.enabled || !AiConfig.isConfigured) return;
+
+    final delaySeconds = AiConfig.delaySeconds;
+    int waitSeconds;
+    if (delaySeconds <= 0) {
+      waitSeconds = 0;
+    } else {
+      var targetRemain = delaySeconds;
+      // 设置超过总时长时，至少保留 5 秒答题
+      if (targetRemain >= totalSeconds) {
+        targetRemain = totalSeconds > 5 ? 5 : totalSeconds;
+      }
+      waitSeconds = totalSeconds - targetRemain;
+      if (waitSeconds < 0) waitSeconds = 0;
+    }
+
+    if (waitSeconds == 0) {
+      _triggerAutoAnswer(problemId: problemId);
+    } else {
+      logger.d('AI 进入延时答题，将在 $waitSeconds 秒后开始，problemId=$problemId');
+      _autoAnswerTimer = Timer(Duration(seconds: waitSeconds), () {
+        _triggerAutoAnswer(problemId: problemId);
+      });
+    }
+  }
 }
 
 class _PresentationPageState extends _PresentationPageStateBase
@@ -279,6 +330,7 @@ class _PresentationPageState extends _PresentationPageStateBase
     }
 
     _countdownTimer?.cancel();
+    _autoAnswerTimer?.cancel();
     _ws?.close();
     _pageController.dispose();
     _scrollController.dispose();
@@ -343,6 +395,159 @@ class _PresentationPageState extends _PresentationPageStateBase
         }
       }
     }
+  }
+
+  @override
+  Future<void> _triggerAutoAnswer({String? problemId}) async {
+    final targetId = problemId ?? _currentProblem?.problemId;
+    if (targetId == null || targetId.isEmpty) return;
+    if (!AiConfig.enabled || !AiConfig.isConfigured) return;
+    if (_aiAnsweredProblemIds.contains(targetId)) return;
+
+    final target = (_currentProblem?.problemId == targetId)
+        ? _currentProblem
+        : _findProblemById(targetId);
+    if (target == null) {
+      logger.e('AI 答题：未找到题目 problemId=$targetId');
+      return;
+    }
+
+    _aiAnsweredProblemIds.add(targetId);
+
+    if (mounted) {
+      setState(() {
+        _currentProblem = target;
+        _answer = null;
+        _textAnswer = null;
+        _selectedImages.clear();
+        _uploadedImageUrls.clear();
+      });
+    }
+
+    // 文字为空或强制附带图片时，把题目所在 PPT 页的图片一并发送给模型
+    final forceImage = AiConfig.forceImage;
+    final isTextEmpty = target.body.trim().isEmpty ||
+        (target.options != null &&
+            target.options!.every((o) => o.value.trim().isEmpty));
+    var slideIndex = _slides.indexWhere((slide) {
+      final problem = slide['problem'];
+      return problem is Problem && problem.problemId == target.problemId;
+    });
+    if (slideIndex < 0) slideIndex = _currentSlideIndex;
+
+    String? imageUrl;
+    if ((forceImage || isTextEmpty) &&
+        slideIndex >= 0 &&
+        slideIndex < _slides.length) {
+      imageUrl = _slides[slideIndex]['coverAlt'] as String?;
+    }
+
+    logger.d('AI 开始答题，problemId=$targetId，类型=${target.problemType}');
+    AiAnswer? answer;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        answer = await AnswerSolver.solveProblem(target, imageUrl: imageUrl);
+        if (answer.choices.isNotEmpty ||
+            answer.blanks.isNotEmpty ||
+            answer.text.isNotEmpty) {
+          break;
+        }
+      } catch (e) {
+        logger.e('AI 答题失败（第${attempt + 1}次）：$e');
+      }
+      if (attempt == 0) {
+        await Future.delayed(const Duration(seconds: 2));
+      }
+    }
+
+    if (answer == null ||
+        (answer.choices.isEmpty &&
+            answer.blanks.isEmpty &&
+            answer.text.isEmpty)) {
+      _aiAnsweredProblemIds.remove(targetId);
+      logger.e('AI 未返回有效答案，取消提交 problemId=$targetId');
+      return;
+    }
+
+    if (!mounted) return;
+    if (_currentProblem?.problemId != target.problemId) {
+      logger.e('AI 答题期间题目已切换，取消提交 problemId=$targetId');
+      return;
+    }
+
+    final values = _resolveAiAnswer(target, answer);
+    if (values == null || values.isEmpty) {
+      _aiAnsweredProblemIds.remove(targetId);
+      logger.e(
+        'AI 答案无法匹配题目，取消提交 problemId=$targetId choices=${answer.choices}',
+      );
+      return;
+    }
+
+    logger.d('AI 返回答案 problemId=$targetId：$values');
+    setState(() {
+      if (target.problemType == 5) {
+        _textAnswer = values.first;
+      } else {
+        _answer = values;
+      }
+    });
+
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (!mounted || _currentProblem?.problemId != target.problemId) return;
+    await _submitAnswer();
+  }
+
+  List<String>? _resolveAiAnswer(Problem target, AiAnswer answer) {
+    switch (target.problemType) {
+      case 1:
+      case 3:
+        final keys = AnswerSolver.matchProblemOptions(answer, target.options);
+        if (keys.isNotEmpty) return [keys.first];
+        final fallback = _fallbackChoiceKeys(target, answer.choices);
+        return fallback == null ? null : [fallback.first];
+      case 2:
+        final keys = AnswerSolver.matchProblemOptions(answer, target.options);
+        if (keys.isNotEmpty) return keys.toSet().toList()..sort();
+        return _fallbackChoiceKeys(target, answer.choices);
+      case 4:
+        final blanks = answer.blanks
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (blanks.isNotEmpty) return blanks;
+        return answer.text.isEmpty ? null : [answer.text];
+      case 5:
+        if (answer.text.isNotEmpty) return [answer.text];
+        if (answer.choices.isNotEmpty) return [answer.choices.first];
+        if (answer.blanks.isNotEmpty) return [answer.blanks.join('\n')];
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  /// 模型直接返回合法选项 key（如 "A" 或 "AC"）时的兜底匹配
+  List<String>? _fallbackChoiceKeys(Problem target, List<String> candidates) {
+    final options = target.options;
+    if (options == null || options.isEmpty) return null;
+    final validKeys = options.map((o) => o.key.toUpperCase()).toSet();
+    final result = <String>[];
+    for (final raw in candidates) {
+      final cleaned = raw.replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase();
+      if (cleaned.isEmpty) continue;
+      if (validKeys.contains(cleaned)) {
+        if (!result.contains(cleaned)) result.add(cleaned);
+      } else if (cleaned.length > 1 &&
+          cleaned.split('').every(validKeys.contains)) {
+        for (final key in cleaned.split('')) {
+          if (!result.contains(key)) result.add(key);
+        }
+      }
+    }
+    if (result.isEmpty) return null;
+    result.sort();
+    return result;
   }
 
   @override
