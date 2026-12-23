@@ -144,6 +144,8 @@ final GlobalKey coursesPageKey = GlobalKey();
 
 class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
   List<Course> _courses = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _keyword = '';
   bool _isLoading = true;
   StreamSubscription? _accountChangeSubscription;
   StreamSubscription? _messageStoreSubscription;
@@ -578,12 +580,113 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
     return [...unread, ...rest];
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 6) return '夜深了，注意休息';
+    if (hour < 12) return '上午好，今天也要加油';
+    if (hour < 18) return '下午好，今天也要加油';
+    return '晚上好，今天也要加油';
+  }
+
+  Widget _buildSearchHeader(int courseCount) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlassPanel(
+          radius: 26,
+          blur: 14,
+          opacity: 0.3,
+          margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                const Icon(Icons.search_rounded, size: 21, color: GlassColors.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _keyword = value.trim()),
+                    textInputAction: TextInputAction.search,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: GlassColors.ink),
+                    decoration: const InputDecoration(
+                      hintText: '搜索课程、教师或班级…',
+                      hintStyle: TextStyle(fontSize: 13.5, color: GlassColors.faint, fontWeight: FontWeight.w600),
+                      filled: false,
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+                if (_keyword.isNotEmpty)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _searchController.clear();
+                      setState(() => _keyword = '');
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.close_rounded, size: 18, color: GlassColors.muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                '进行中',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: GlassColors.muted,
+                ),
+              ),
+              Text(
+                '$courseCount 门课程',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: GlassColors.faint),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final courses = _sortedCourses();
+    final keyword = _keyword.toLowerCase();
+    final filtered = keyword.isEmpty
+        ? courses
+        : courses.where((c) => c.name.toLowerCase().contains(keyword)).toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('课程'),
+        toolbarHeight: 66,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '我的课程',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: GlassColors.ink),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              _greeting(),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: GlassColors.muted),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -636,12 +739,28 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                   style: const TextStyle(fontSize: 18, color: Colors.grey),
                 ),
               )
-            : ListView.builder(
-                padding: const EdgeInsets.only(top: 6, bottom: 112),
+            : filtered.isEmpty
+            ? ListView(
+                padding: const EdgeInsets.only(bottom: 112),
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                itemCount: courses.length,
+                children: [
+                  _buildSearchHeader(0),
+                  const SizedBox(height: 56),
+                  const Center(
+                    child: Text(
+                      '没有找到匹配的课程',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GlassColors.muted),
+                    ),
+                  ),
+                ],
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.only(bottom: 112),
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                itemCount: filtered.length + 1,
                 itemBuilder: (context, index) {
-                  final course = courses[index];
+                  if (index == 0) return _buildSearchHeader(filtered.length);
+                  final course = filtered[index - 1];
                   final count = ActivityMessageStore().countOf(course.courseId, course.classId);
 
                   Widget avatar;
@@ -794,6 +913,7 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _searchController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _accountChangeSubscription?.cancel();
     _messageStoreSubscription?.cancel();

@@ -43,27 +43,33 @@ class AuroraBackground extends StatelessWidget {
                   decoration: BoxDecoration(gradient: GlassColors.screenGradient),
                 ),
                 _AuroraBlob(
-                  alignment: Alignment(1.05, -0.82),
-                  size: 460,
-                  color: Color(0xFFB9C2FF),
-                  opacity: 0.55,
+                  alignment: Alignment(1.02, -0.86),
+                  size: 500,
+                  color: Color(0xFF6B7CFF),
+                  opacity: 0.92,
                 ),
                 _AuroraBlob(
-                  alignment: Alignment(-1.05, -0.05),
-                  size: 420,
-                  color: Color(0xFFFFC9E2),
-                  opacity: 0.5,
+                  alignment: Alignment(-1.08, -0.02),
+                  size: 470,
+                  color: Color(0xFFFF74C6),
+                  opacity: 0.82,
                 ),
                 _AuroraBlob(
-                  alignment: Alignment(1.08, 0.9),
-                  size: 460,
-                  color: Color(0xFFFFE2B8),
-                  opacity: 0.55,
+                  alignment: Alignment(1.12, 0.88),
+                  size: 500,
+                  color: Color(0xFFFFB04A),
+                  opacity: 0.78,
                 ),
                 _AuroraBlob(
-                  alignment: Alignment(-1.0, 0.88),
-                  size: 400,
-                  color: Color(0xFFC4F5EC),
+                  alignment: Alignment(-1.04, 0.9),
+                  size: 480,
+                  color: Color(0xFF4FE3D8),
+                  opacity: 0.85,
+                ),
+                _AuroraBlob(
+                  alignment: Alignment(-0.15, 0.18),
+                  size: 300,
+                  color: Color(0xFF9B5CFF),
                   opacity: 0.5,
                 ),
               ],
@@ -137,45 +143,71 @@ class GlassPanel extends StatelessWidget {
     this.showShadow = true,
   });
 
+  static const _saturation = ColorFilter.matrix(<double>[
+    1.9, 0, 0, 0, 0,
+    0, 1.9, 0, 0, 0,
+    0, 0, 1.9, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
     final fill = tint ?? Colors.white;
-    final alpha = opacity > 0 ? opacity : (strong ? 0.22 : 0.12);
+    final alpha = opacity > 0 ? opacity : (strong ? 0.18 : 0.085);
 
     Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
-            fill.withValues(alpha: alpha + 0.1),
-            fill.withValues(alpha: alpha),
-            fill.withValues(alpha: alpha + 0.03),
+            fill.withValues(alpha: alpha + 0.09),
+            fill.withValues(alpha: alpha * 0.55),
+            fill.withValues(alpha: alpha + 0.05),
           ],
           stops: const [0.0, 0.46, 1.0],
         ),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.72),
-          width: 1,
+          color: Colors.white.withValues(alpha: 0.86),
+          width: 1.15,
         ),
       ),
       child: Stack(
         children: [
+          // 左上镜面高光弧 + 右下折射柔光
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: borderRadius,
                   gradient: RadialGradient(
-                    center: const Alignment(-0.65, -1.05),
-                    radius: 1.1,
+                    center: const Alignment(-0.75, -1.1),
+                    radius: 1.15,
                     colors: [
-                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.58),
                       Colors.white.withValues(alpha: 0.0),
                     ],
-                    stops: const [0.0, 0.72],
+                    stops: const [0.0, 0.55],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: borderRadius,
+                  gradient: RadialGradient(
+                    center: const Alignment(1.05, 1.15),
+                    radius: 0.8,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.26),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                    stops: const [0.0, 0.6],
                   ),
                 ),
               ),
@@ -186,12 +218,15 @@ class GlassPanel extends StatelessWidget {
       ),
     );
 
-    // 仅一次模糊，避免多级滤镜叠加导致的滚动掉帧
+    // lens 模式（blur > 0）：一次背景模糊 + 饱和度增强；普通卡片不加滤镜以保流畅
     if (blur > 0) {
       surface = ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          filter: ImageFilter.compose(
+            outer: _saturation,
+            inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          ),
           child: surface,
         ),
       );
@@ -406,9 +441,9 @@ class GlassDock extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.fromLTRB(22, 0, 22, 14),
       child: GlassPanel(
-        radius: 30,
-        strong: true,
-        blur: 26,
+        radius: 34,
+        blur: 22,
+        opacity: 0.22,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: List.generate(items.length, (index) {
@@ -423,19 +458,29 @@ class GlassDock extends StatelessWidget {
                   curve: Curves.easeOut,
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(26),
                     gradient: active
                         ? LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              GlassColors.accent.withValues(alpha: 0.16),
-                              GlassColors.accent2.withValues(alpha: 0.14),
+                              Colors.white.withValues(alpha: 0.72),
+                              Colors.white.withValues(alpha: 0.34),
                             ],
                           )
                         : null,
                     border: active
-                        ? Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1)
+                        ? Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1)
+                        : null,
+                    boxShadow: active
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFF3C48A0).withValues(alpha: 0.22),
+                              blurRadius: 14,
+                              offset: const Offset(0, 7),
+                              spreadRadius: -4,
+                            ),
+                          ]
                         : null,
                   ),
                   child: Column(
@@ -451,7 +496,7 @@ class GlassDock extends StatelessWidget {
                         item.label,
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           color: active ? GlassColors.accent : GlassColors.faint,
                         ),
                       ),

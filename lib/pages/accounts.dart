@@ -453,7 +453,24 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('账号'),
+        toolbarHeight: 66,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '账号',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: GlassColors.ink),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              _accounts.isEmpty
+                  ? '添加账号后即可开始使用'
+                  : '共 ${_accounts.length} 个账号 · 点击卡片即可切换',
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: GlassColors.muted),
+            ),
+          ],
+        ),
         actions: [
           if (_isMultiSelectMode)
             IconButton(

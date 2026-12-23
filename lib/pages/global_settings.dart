@@ -25,6 +25,20 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
 
   String? _testStatus;
   bool? _testOk;
+  int? _selectedProvider;
+
+  static const List<(String, String, String)> _providers = [
+    ('OpenAI', 'https://api.openai.com/v1/chat/completions', 'gpt-4o-mini'),
+    ('DeepSeek', 'https://api.deepseek.com/v1/chat/completions', 'deepseek-chat'),
+    ('通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', 'qwen-plus'),
+    ('智谱', 'https://open.bigmodel.cn/api/paas/v4/chat/completions', 'glm-4-flash'),
+  ];
+
+  static const List<(int, String)> _delayPresets = [
+    (0, '立刻作答'),
+    (30, '30 秒'),
+    (60, '1 分钟'),
+  ];
 
   @override
   void initState() {
@@ -34,6 +48,24 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
     final delaySeconds = AiConfig.delaySeconds;
     _delayMin = delaySeconds ~/ 60;
     _delaySec = delaySeconds % 60;
+    final currentUrl = _urlController.text.trim();
+    for (var i = 0; i < _providers.length; i++) {
+      if (_providers[i].$2 == currentUrl) {
+        _selectedProvider = i;
+        break;
+      }
+    }
+  }
+
+  void _applyProvider(int? index) {
+    setState(() {
+      _selectedProvider = index;
+      if (index != null) {
+        final provider = _providers[index];
+        _urlController.text = provider.$2;
+        _modelController.text = provider.$3;
+      }
+    });
   }
 
   @override
@@ -164,7 +196,30 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const _SectionLabel('模型服务'),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(left: 2, right: 2, bottom: 4),
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                for (var i = 0; i < _providers.length; i++) ...[
+                  _ProviderChip(
+                    label: _providers[i].$1,
+                    selected: _selectedProvider == i,
+                    onTap: () => _applyProvider(i),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                _ProviderChip(
+                  label: '自定义',
+                  selected: _selectedProvider == null,
+                  onTap: () => _applyProvider(null),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           GlassPanel(
             radius: 22,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -173,6 +228,11 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
               controller: _urlController,
               hint: AiConfig.defaultUrl,
               keyboardType: TextInputType.url,
+              onChanged: (_) {
+                if (_selectedProvider != null) {
+                  setState(() => _selectedProvider = null);
+                }
+              },
             ),
           ),
           const SizedBox(height: 10),
@@ -250,8 +310,26 @@ class _GlobalSettingsPageState extends State<GlobalSettingsPage> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final preset in _delayPresets) ...[
+                _PresetChip(
+                  label: preset.$2,
+                  selected: (_delayMin * 60 + _delaySec) == preset.$1,
+                  onTap: () {
+                    setState(() {
+                      _delayMin = preset.$1 ~/ 60;
+                      _delaySec = preset.$1 % 60;
+                    });
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
           const Padding(
-            padding: EdgeInsets.fromLTRB(10, 12, 10, 0),
+            padding: EdgeInsets.fromLTRB(10, 10, 10, 0),
             child: Text(
               '填写倒计时还剩多少时间开始作答。例如总限时 120 秒，设为 1 分 0 秒，则剩余 60 秒时 AI 开始答题并提交；0 分 0 秒表示收到题立刻作答。',
               style: TextStyle(fontSize: 12, color: GlassColors.muted, height: 1.55),
@@ -406,6 +484,7 @@ class _GlassField extends StatelessWidget {
   final String? hint;
   final bool obscureText;
   final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
 
   const _GlassField({
     required this.label,
@@ -413,6 +492,7 @@ class _GlassField extends StatelessWidget {
     this.hint,
     this.obscureText = false,
     this.keyboardType,
+    this.onChanged,
   });
 
   @override
@@ -434,6 +514,7 @@ class _GlassField extends StatelessWidget {
           controller: controller,
           obscureText: obscureText,
           keyboardType: keyboardType,
+          onChanged: onChanged,
           style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: GlassColors.ink),
           decoration: InputDecoration(
             hintText: hint,
@@ -447,6 +528,106 @@ class _GlassField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ProviderChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ProviderChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: selected
+                ? [Colors.white.withValues(alpha: 0.7), Colors.white.withValues(alpha: 0.34)]
+                : [Colors.white.withValues(alpha: 0.34), Colors.white.withValues(alpha: 0.14)],
+          ),
+          border: Border.all(
+            color: selected
+                ? GlassColors.accent.withValues(alpha: 0.5)
+                : Colors.white.withValues(alpha: 0.75),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF3C48A0).withValues(alpha: selected ? 0.18 : 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: selected ? GlassColors.accent : GlassColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _PresetChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: selected
+              ? Colors.white.withValues(alpha: 0.62)
+              : Colors.white.withValues(alpha: 0.26),
+          border: Border.all(
+            color: selected
+                ? GlassColors.accent.withValues(alpha: 0.45)
+                : Colors.white.withValues(alpha: 0.7),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: selected ? GlassColors.accent : GlassColors.muted,
+          ),
+        ),
+      ),
     );
   }
 }
