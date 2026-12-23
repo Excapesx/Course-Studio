@@ -11,13 +11,12 @@
   [![Dart](https://img.shields.io/badge/Dart-%E2%89%A53.11-0175C2?logo=dart&logoColor=white)](https://dart.dev)
   [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
   [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20HarmonyOS-lightgrey)](#平台支持)
-  [![Fork of](https://img.shields.io/badge/Fork%20of-AneryCoft%2Fcourse__helper-181717?logo=github)](https://github.com/AneryCoft/course_helper)
 
 </div>
 
 ![Course Studio 液态玻璃界面预览](images/screenshot/liquid_glass_preview.jpg)
 
-> **Course Studio** 基于 [AneryCoft/course_helper](https://github.com/AneryCoft/course_helper) 演进，在完整保留上游能力的基础上，新增 **AI 自动答题**、**一键导出 PPTX** 与 **Aurora 液态玻璃 UI**，让网课管理更省心、更高效。
+> **Course Studio** 是一个独立开源项目，部分代码衍生自 [AneryCoft/course_helper](https://github.com/AneryCoft/course_helper)。在完整保留原有能力的基础上，新增 **AI 自动答题**、**一键导出 PPTX** 与 **Liquid Glass 界面**，让网课管理更省心、更高效。
 
 ---
 
