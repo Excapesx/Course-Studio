@@ -153,4 +153,69 @@ class AiClient {
     }
     throw AiException('模型返回格式异常');
   }
+
+  /// 由对话地址推导模型列表地址（GET /models）
+  static String _modelsEndpoint(String url) {
+    var base = _endpoint(url);
+    base = base.substring(0, base.length - '/chat/completions'.length);
+    final uri = Uri.tryParse(base);
+    if (uri != null && (uri.path.isEmpty || uri.path == '/')) {
+      return '$base/v1/models';
+    }
+    return '$base/models';
+  }
+
+  /// 自动获取接口下可用的模型列表
+  static Future<List<String>> listModels({String? url, String? apiKey}) async {
+    final key = (apiKey ?? AiConfig.apiKey).trim();
+    if (key.isEmpty) {
+      throw AiException('请先填写 API Key');
+    }
+    final endpoint = _modelsEndpoint(url ?? AiConfig.url);
+
+    Response response;
+    try {
+      response = await _dio.get(
+        endpoint,
+        options: Options(headers: {
+          'Authorization': 'Bearer $key',
+          'Content-Type': 'application/json',
+        }),
+      );
+    } on DioException catch (e) {
+      logger.e('获取模型列表异常: ${e.type} ${e.message}');
+      throw AiException('获取模型失败：${e.message ?? e.type.name}');
+    }
+
+    final data = response.data;
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300 || data is! Map) {
+      final detail = data is Map
+          ? (data['error']?['message'] ??
+              data['message'] ??
+              data['error'] ??
+              data.toString())
+          : response.data.toString();
+      throw AiException('获取模型失败（$status）：$detail');
+    }
+
+    final raw = data['data'] ?? data['models'];
+    if (raw is! List) {
+      throw AiException('接口未返回模型列表');
+    }
+    final ids = <String>[];
+    for (final item in raw) {
+      if (item is String) {
+        ids.add(item);
+      } else if (item is Map) {
+        final id = item['id'] ?? item['name'] ?? item['model'];
+        if (id is String) ids.add(id);
+      }
+    }
+    if (ids.isEmpty) {
+      throw AiException('未获取到可用模型');
+    }
+    ids.sort();
+    return ids;
+  }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'dart:async';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../session/account.dart';
 import '../models/user.dart';
 import '../platform.dart';
+import '../ui/glass.dart';
 import '../utils/logger.dart';
 import '../push/easemob.dart';
 import '../push/update.dart';
@@ -359,7 +359,7 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
               ),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text('课程助手'),
+                child: Text('Course Studio'),
               ),
             ],
           ),
@@ -374,7 +374,7 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
                 ),
                 const SizedBox(height: 12),
                 const Text('一个管理学习通、雨课堂课程的应用。'),
-                const Text('支持多账号管理、课程查看、活动签到等功能。'),
+                const Text('支持多账号管理、AI 自动答题、一键导出 PPT、液态玻璃界面等功能。'),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -382,7 +382,7 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
                     GestureDetector(
                       onTap: () async {
                         final Uri url =
-                        Uri.parse('https://github.com/AneryCoft');
+                        Uri.parse('https://github.com/Excapesx');
                         if (await canLaunchUrl(url)) {
                           await launchUrl(
                             url,
@@ -391,7 +391,7 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
                         }
                       },
                       child: Text(
-                        'AneryCoft',
+                        'Excapesx',
                         style: TextStyle(color: colorScheme.primary)
                       ),
                     ),
@@ -595,68 +595,246 @@ class _AccountsPageState extends State<AccountsPage> with TickerProviderStateMix
         ],
       ),
       body: _accounts.isEmpty
-          ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('暂无账号', style: TextStyle(fontSize: 18, color: Colors.grey)),
-            SizedBox(height: 8),
-            Text('点击右下角添加账号', style: TextStyle(color: Colors.grey)),
-          ],
-        ),
-      )
+          ? ListView(
+              padding: const EdgeInsets.only(top: 6, bottom: 120),
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+              children: [
+                if (!_isMultiSelectMode) _buildAddAccountCard(),
+                const SizedBox(height: 64),
+                Center(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.55),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
+                        ),
+                        child: const Icon(Icons.person_add_alt_1_rounded, size: 28, color: GlassColors.faint),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('暂无账号', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GlassColors.muted)),
+                      const SizedBox(height: 6),
+                      const Text('点击上方卡片添加你的第一个账号', style: TextStyle(fontSize: 12.5, color: GlassColors.faint)),
+                    ],
+                  ),
+                ),
+              ],
+            )
           : ReorderableListView.builder(
-        buildDefaultDragHandles: false,
-        padding: const EdgeInsets.only(top: 4, bottom: 120),
-        itemCount: _accounts.length,
-        onReorder: _onReorder,
-        onReorderStart: _onReorderStart,
-        itemBuilder: (context, index) {
-          final user = _accounts[index];
-          final isSelected = _selectedAccounts.contains(user.uid);
-          final isCurrent = user.uid == _currentAccountId;
-          final card = Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: isCurrent ? Theme.of(context).colorScheme.primaryContainer : null,
-            child: _buildListItemContent(context, user, isSelected, isCurrent),
-          );
-          if (isCurrent) {
-            // 当前账号不可拖拽，仅需唯一 key
-            return KeyedSubtree(key: ValueKey(user.uid), child: card);
-          }
-          return ReorderableDelayedDragStartListener(
-            key: ValueKey(user.uid),
-            index: index,
-            child: card
-          );
-        },
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.only(top: 6, bottom: 120),
+              header: _isMultiSelectMode ? null : _buildAddAccountCard(),
+              itemCount: _accounts.length,
+              onReorder: _onReorder,
+              onReorderStart: _onReorderStart,
+              itemBuilder: (context, index) {
+                final user = _accounts[index];
+                final isSelected = _selectedAccounts.contains(user.uid);
+                final isCurrent = user.uid == _currentAccountId;
+                final card = GlassPanel(
+                  radius: 24,
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                  strong: isCurrent,
+                  tint: isCurrent ? const Color(0xFFDDE2FF) : null,
+                  child: _buildListItemContent(context, user, isSelected, isCurrent),
+                );
+                if (isCurrent) {
+                  // 当前账号不可拖拽，仅需唯一 key
+                  return KeyedSubtree(key: ValueKey(user.uid), child: card);
+                }
+                return ReorderableDelayedDragStartListener(
+                  key: ValueKey(user.uid),
+                  index: index,
+                  child: card
+                );
+              },
+            ),
+    );
+  }
+
+  // 与账号卡片同尺寸的「添加账号」入口
+  Widget _buildAddAccountCard() {
+    return GlassPanel(
+      radius: 24,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: _showAddAccountSheet,
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: GlassColors.gradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: GlassColors.accent.withValues(alpha: 0.3),
+                      blurRadius: 16,
+                      offset: const Offset(0, 7),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '添加账号',
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: GlassColors.ink),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      '二维码 / 验证码 / 密码登录',
+                      style: TextStyle(fontSize: 12, color: GlassColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: GlassColors.faint),
+            ],
+          ),
+        ),
       ),
-      floatingActionButton: SpeedDial(
-        icon: Icons.add,
-        activeIcon: Icons.close,
-        spacing: 5,
-        spaceBetweenChildren: 2,
-        overlayColor: Colors.transparent,
-        overlayOpacity: 0.3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-        children: [
-          SpeedDialChild(
-            child: const Icon(Icons.qr_code),
-            label: '二维码登录',
-            onTap: _showQRCodeLoginDialog,
+    );
+  }
+
+  void _showAddAccountSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x33101426),
+      builder: (sheetContext) {
+        Widget option({
+          required IconData icon,
+          required List<Color> colors,
+          required String title,
+          required String subtitle,
+          required VoidCallback onTap,
+        }) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  Future.microtask(onTap);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: colors,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: colors.first.withValues(alpha: 0.25),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: GlassColors.ink)),
+                            const SizedBox(height: 2),
+                            Text(subtitle, style: const TextStyle(fontSize: 12, color: GlassColors.muted)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: GlassColors.faint, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return GlassPanel(
+          radius: 30,
+          blur: 0,
+          opacity: 0.94,
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: GlassColors.ink.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 14, 4, 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_add_alt_1_rounded, size: 19, color: GlassColors.accent),
+                    SizedBox(width: 8),
+                    Text('添加账号', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: GlassColors.ink)),
+                  ],
+                ),
+              ),
+              option(
+                icon: Icons.qr_code_rounded,
+                colors: const [Color(0xFF5B6CFF), Color(0xFF8B5CF6)],
+                title: '二维码登录',
+                subtitle: '使用学习通 App 扫码登录',
+                onTap: _showQRCodeLoginDialog,
+              ),
+              option(
+                icon: Icons.sms_rounded,
+                colors: const [Color(0xFF14B8A6), Color(0xFF22D3EE)],
+                title: '验证码登录',
+                subtitle: '使用手机验证码登录',
+                onTap: _navigateToCaptchaLogin,
+              ),
+              option(
+                icon: Icons.password_rounded,
+                colors: const [Color(0xFFF59E0B), Color(0xFFFB7185)],
+                title: '密码登录',
+                subtitle: '使用手机号与密码登录',
+                onTap: _navigateToPasswordLogin,
+              ),
+              GlassSecondaryButton(
+                height: 46,
+                label: '取消',
+                onPressed: () => Navigator.of(sheetContext).pop(),
+              ),
+            ],
           ),
-          SpeedDialChild(
-            child: const Icon(Icons.sms),
-            label: '验证码登录',
-            onTap: _navigateToCaptchaLogin,
-          ),
-          SpeedDialChild(
-            child: const Icon(Icons.password),
-            label: '密码登录',
-            onTap: _navigateToPasswordLogin,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

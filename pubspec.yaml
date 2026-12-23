@@ -1,5 +1,5 @@
 name: course_helper
-description: "A client that can help you with courses of ChaoXing and RainClassroom."
+description: "Course Studio - a client that helps you manage courses of ChaoXing and RainClassroom."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

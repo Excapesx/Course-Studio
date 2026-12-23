@@ -700,8 +700,7 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                       },
                       child: Stack(
                         children: [
-                          Container(
-                            child: Column(
+                          Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
@@ -769,7 +768,6 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                                   ),
                               ],
                             ),
-                          ),
                           Positioned(
                             right: 16,
                             top: 0,

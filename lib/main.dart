@@ -14,6 +14,7 @@ import './session/cookie.dart';
 import './session/account.dart';
 import './platform.dart';
 import './ui/glass.dart';
+import './ui/splash.dart';
 import './utils/storage.dart';
 import './utils/logger.dart';
 import 'push/easemob.dart';
@@ -184,7 +185,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: navigatorKey,
-      title: '课程助手',
+      title: 'Course Studio',
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [
@@ -216,9 +217,28 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
+  bool _showSplash = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1900), () {
+      if (mounted) {
+        setState(() => _showSplash = false);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const MainPage();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 480),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: _showSplash
+          ? const AppSplash(key: ValueKey('splash'))
+          : const MainPage(key: ValueKey('main')),
+    );
   }
 }
 
@@ -238,7 +258,9 @@ class _MainPageState extends State<MainPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       (coursesPageKey.currentState as dynamic)?.onVisibilityChanged(true);
       Update.checkUpdate();
-      _showSponsorDialog();
+      Future.delayed(const Duration(milliseconds: 650), () {
+        if (mounted) _showSponsorDialog();
+      });
     });
   }
 

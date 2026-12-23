@@ -33,32 +33,42 @@ class AuroraBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(gradient: GlassColors.screenGradient),
-        ),
-        const _AuroraBlob(
-          alignment: Alignment(1.05, -0.82),
-          size: 460,
-          color: Color(0xFFB9C2FF),
-          opacity: 0.55,
-        ),
-        const _AuroraBlob(
-          alignment: Alignment(-1.05, -0.05),
-          size: 420,
-          color: Color(0xFFFFC9E2),
-          opacity: 0.5,
-        ),
-        const _AuroraBlob(
-          alignment: Alignment(1.08, 0.9),
-          size: 460,
-          color: Color(0xFFFFE2B8),
-          opacity: 0.55,
-        ),
-        const _AuroraBlob(
-          alignment: Alignment(-1.0, 0.88),
-          size: 400,
-          color: Color(0xFFC4F5EC),
-          opacity: 0.5,
+        // 背景用径向渐变模拟柔焦光斑，避免大尺寸 ImageFilter 带来的 GPU 开销
+        const RepaintBoundary(
+          child: IgnorePointer(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(gradient: GlassColors.screenGradient),
+                ),
+                _AuroraBlob(
+                  alignment: Alignment(1.05, -0.82),
+                  size: 460,
+                  color: Color(0xFFB9C2FF),
+                  opacity: 0.55,
+                ),
+                _AuroraBlob(
+                  alignment: Alignment(-1.05, -0.05),
+                  size: 420,
+                  color: Color(0xFFFFC9E2),
+                  opacity: 0.5,
+                ),
+                _AuroraBlob(
+                  alignment: Alignment(1.08, 0.9),
+                  size: 460,
+                  color: Color(0xFFFFE2B8),
+                  opacity: 0.55,
+                ),
+                _AuroraBlob(
+                  alignment: Alignment(-1.0, 0.88),
+                  size: 400,
+                  color: Color(0xFFC4F5EC),
+                  opacity: 0.5,
+                ),
+              ],
+            ),
+          ),
         ),
         Positioned.fill(child: child ?? const SizedBox.shrink()),
       ],
@@ -83,23 +93,18 @@ class _AuroraBlob extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: alignment,
-      child: IgnorePointer(
-        child: ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 46, sigmaY: 46),
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                stops: const [0.0, 0.55, 1.0],
-                colors: [
-                  color.withValues(alpha: opacity),
-                  color.withValues(alpha: opacity * 0.55),
-                  color.withValues(alpha: 0.0),
-                ],
-              ),
-            ),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            stops: const [0.0, 0.5, 1.0],
+            colors: [
+              color.withValues(alpha: opacity),
+              color.withValues(alpha: opacity * 0.5),
+              color.withValues(alpha: 0.0),
+            ],
           ),
         ),
       ),
@@ -126,76 +131,75 @@ class GlassPanel extends StatelessWidget {
     this.padding,
     this.margin,
     this.strong = false,
-    this.blur = 32,
+    this.blur = 0,
     this.opacity = 0.0,
     this.tint,
     this.showShadow = true,
   });
 
-  static const _saturation = ColorFilter.matrix(<double>[
-    1.75, 0, 0, 0, 0,
-    0, 1.75, 0, 0, 0,
-    0, 0, 1.75, 0, 0,
-    0, 0, 0, 1, 0,
-  ]);
-
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
     final fill = tint ?? Colors.white;
-    final alpha = opacity > 0 ? opacity : (strong ? 0.26 : 0.16);
+    final alpha = opacity > 0 ? opacity : (strong ? 0.22 : 0.12);
 
-    final panel = ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.compose(
-          outer: _saturation,
-          inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+    Widget surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            fill.withValues(alpha: alpha + 0.1),
+            fill.withValues(alpha: alpha),
+            fill.withValues(alpha: alpha + 0.03),
+          ],
+          stops: const [0.0, 0.46, 1.0],
         ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                fill.withValues(alpha: alpha + 0.14),
-                fill.withValues(alpha: alpha),
-                fill.withValues(alpha: alpha + 0.05),
-              ],
-              stops: const [0.0, 0.46, 1.0],
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.78),
-              width: 1.1,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: borderRadius,
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.65, -1.05),
-                        radius: 1.1,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.5),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
-                        stops: const [0.0, 0.72],
-                      ),
-                    ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.72),
+          width: 1,
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: borderRadius,
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.65, -1.05),
+                    radius: 1.1,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                    stops: const [0.0, 0.72],
                   ),
                 ),
               ),
-              Padding(padding: padding ?? EdgeInsets.zero, child: child),
-            ],
+            ),
           ),
-        ),
+          Padding(padding: padding ?? EdgeInsets.zero, child: child),
+        ],
       ),
     );
+
+    // 仅一次模糊，避免多级滤镜叠加导致的滚动掉帧
+    if (blur > 0) {
+      surface = ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          child: surface,
+        ),
+      );
+    } else {
+      surface = ClipRRect(borderRadius: borderRadius, child: surface);
+    }
+
+    final panel = surface;
 
     return Container(
       margin: margin,
@@ -402,53 +406,56 @@ class GlassDock extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.fromLTRB(22, 0, 22, 14),
       child: GlassPanel(
-        radius: 28,
+        radius: 30,
         strong: true,
-        blur: 30,
+        blur: 26,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: List.generate(items.length, (index) {
             final item = items[index];
             final active = index == currentIndex;
             return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onTap(index),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOut,
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        color: active
-                            ? GlassColors.accent.withValues(alpha: 0.14)
-                            : Colors.transparent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(index),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    gradient: active
+                        ? LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              GlassColors.accent.withValues(alpha: 0.16),
+                              GlassColors.accent2.withValues(alpha: 0.14),
+                            ],
+                          )
+                        : null,
+                    border: active
+                        ? Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1)
+                        : null,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item.icon,
+                        size: 22,
+                        color: active ? GlassColors.accent : GlassColors.faint,
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            item.icon,
-                            size: 22,
-                            color: active ? GlassColors.accent : GlassColors.faint,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: active ? GlassColors.accent : GlassColors.faint,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 3),
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: active ? GlassColors.accent : GlassColors.faint,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
